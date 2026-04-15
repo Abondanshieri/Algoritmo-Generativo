@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Algoritmo Genético — Traza Detallada</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:      #080b14;
+  --bg2:     #0e1120;
+  --bg3:     #141829;
+  --card:    #161c30;
+  --border:  #1f2845;
+  --accent:  #6c63ff;
+  --cyan:    #00d9f5;
+  --green:   #00e5a0;
+  --red:     #ff4f7b;
+  --yellow:  #ffd166;
+  --orange:  #ff8c42;
+  --purple:  #b97aff;
+  --text:    #dde2f4;
+  --muted:   #5a6490;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-size:14px;line-height:1.5}
+
+/* ── HEADER ── */
+header{
+  background:linear-gradient(135deg,#0c1023 0%,#080b14 100%);
+  border-bottom:1px solid var(--border);
+  padding:18px 36px;
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:100;
+}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{width:38px;height:38px;background:linear-gradient(135deg,var(--accent),var(--cyan));
+  border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.logo h1{font-size:18px;font-weight:800;letter-spacing:-.5px}
+.logo span{color:var(--cyan)}
+.header-badges{display:flex;gap:8px;flex-wrap:wrap}
+.hbadge{background:var(--bg3);border:1px solid var(--border);border-radius:6px;
+  padding:4px 10px;font-size:11px;color:var(--muted)}
+.hbadge b{color:var(--cyan)}
+
+/* ── CONTROLS ── */
+.controls{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:14px 36px;background:var(--bg2);border-bottom:1px solid var(--border);
+}
+.btn{padding:9px 20px;border:none;border-radius:9px;cursor:pointer;
+  font-family:'Inter',sans-serif;font-weight:600;font-size:13px;
+  transition:all .2s;display:flex;align-items:center;gap:6px}
+.btn-run{background:linear-gradient(135deg,var(--green),#00b37e);color:#001a12}
+.btn-run:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,229,160,.3)}
+.btn-step{background:linear-gradient(135deg,var(--accent),#8b83ff);color:#fff}
+.btn-step:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(108,99,255,.35)}
+.btn-auto{background:var(--bg3);color:var(--text);border:1px solid var(--border)}
+.btn-auto:hover{border-color:var(--accent);color:var(--accent)}
+.btn-rst{background:var(--bg3);color:var(--muted);border:1px solid var(--border)}
+.btn-rst:hover{color:var(--red);border-color:var(--red)}
+.btn:disabled{opacity:.35;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+.gen-pill{
+  font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--yellow);
+  background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:7px 14px;
+}
+.speed-group{display:flex;align-items:center;gap:8px;margin-left:auto}
+.speed-group label{font-size:12px;color:var(--muted)}
+input[type=range]{accent-color:var(--accent);width:100px}
+#speedLbl{font-size:11px;color:var(--muted);width:40px}
+
+#statusBar{
+  padding:8px 36px;font-size:11px;color:var(--muted);
+  font-family:'JetBrains Mono',monospace;background:var(--bg3);
+  border-bottom:1px solid var(--border);
+}
+#statusBar span{color:var(--cyan)}
+
+/* ── MAIN ── */
+.main{display:grid;grid-template-columns:1fr 320px;min-height:calc(100vh - 130px)}
+.timeline{padding:28px 36px;overflow-y:auto}
+.sidebar{
+  background:var(--bg2);border-left:1px solid var(--border);
+  padding:20px;overflow-y:auto;position:sticky;top:115px;
+  height:calc(100vh - 115px);
+}
+
+/* ── GEN CARD ── */
+.gen-card{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:14px;margin-bottom:24px;overflow:hidden;
+  opacity:0;transform:translateY(18px);
+  transition:opacity .4s,transform .4s;
+}
+.gen-card.visible{opacity:1;transform:translateY(0)}
+.gen-card.optimal{border-color:var(--green);box-shadow:0 0 28px rgba(0,229,160,.12)}
+
+.gen-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 20px;background:var(--bg3);border-bottom:1px solid var(--border);
+}
+.gen-title{font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px}
+.gen-num{background:var(--accent);color:#fff;border-radius:5px;
+  padding:2px 9px;font-size:12px;font-family:'JetBrains Mono',monospace}
+.gen-num.g0{background:var(--green);color:#001a12}
+.badge-opt{background:var(--green);color:#001a12;border-radius:5px;
+  padding:2px 9px;font-size:11px;font-weight:700}
+
+.gen-body{padding:18px 20px;display:flex;flex-direction:column;gap:20px}
+
+/* ── SECTION ── */
+.sec-title{
+  font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;
+  color:var(--muted);margin-bottom:10px;display:flex;align-items:center;gap:6px;
+}
+.sec-title::before{content:'';width:3px;height:13px;border-radius:2px}
+.sec-title.s-init::before{background:var(--cyan)}
+.sec-title.s-pop::before{background:var(--purple)}
+.sec-title.s-sel::before{background:var(--yellow)}
+.sec-title.s-cross::before{background:var(--orange)}
+.sec-title.s-mut::before{background:var(--red)}
+.sec-title.s-surv::before{background:var(--green)}
+
+/* ── TABLE ── */
+.tbl-wrap{overflow-x:auto;border-radius:10px;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead tr{background:var(--bg3)}
+th{
+  padding:9px 12px;text-align:center;font-weight:600;color:var(--muted);
+  font-size:10px;text-transform:uppercase;letter-spacing:.6px;white-space:nowrap;
+  border-bottom:1px solid var(--border);
+}
+td{
+  padding:8px 12px;text-align:center;border-bottom:1px solid rgba(31,40,69,.6);
+  font-family:'JetBrains Mono',monospace;font-size:12px;
+  white-space:nowrap;
+}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:rgba(108,99,255,.06)}
+.td-ind{font-weight:700;color:var(--text);font-family:'Inter',monospace}
+.td-r{color:var(--cyan)}
+.td-r.low{color:var(--green)}
+.td-r.hi{color:var(--muted)}
+.td-bit{font-weight:700;font-size:14px}
+.td-bit.b0{color:var(--muted)}
+.td-bit.b1{color:var(--accent)}
+.td-bit.bmut{color:var(--red)}
+.td-apt{font-weight:700;color:var(--yellow)}
+.td-apt.max{color:var(--green)}
+.td-chrom{letter-spacing:2px;font-weight:700}
+.td-yes{color:var(--green);font-weight:700}
+.td-no{color:var(--muted)}
+.td-cut{color:var(--orange);font-weight:700}
+.td-label{color:var(--muted);font-family:'Inter',sans-serif;font-size:11px;text-align:left}
+.td-prob{color:var(--accent)}
+.td-interval{color:var(--cyan);font-size:11px}
+
+/* chromosoma cells con corte visual */
+.chrom-cell{display:flex;align-items:center;gap:3px;justify-content:center;flex-wrap:nowrap}
+.gbit{
+  width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;
+  font-family:'JetBrains Mono',monospace;font-weight:700;font-size:13px;
+  border:2px solid transparent;flex-shrink:0;
+}
+.gbit.g0{background:rgba(30,41,74,.8);color:var(--muted);border-color:#1f2845}
+.gbit.g1{background:rgba(108,99,255,.22);color:var(--accent);border-color:var(--accent)}
+.gbit.gm{background:rgba(255,79,123,.18);color:var(--red);border-color:var(--red)}
+.gbit.gp{border-color:var(--yellow)!important}
+.gbit.gm2{border-color:var(--orange)!important}
+.cut-sep{width:3px;height:26px;background:var(--orange);border-radius:2px;flex-shrink:0}
+
+/* ── row coloring ── */
+tr.row-padre{background:rgba(255,209,102,.05)}
+tr.row-madre{background:rgba(255,140,66,.05)}
+tr.row-h1{background:rgba(108,99,255,.05)}
+tr.row-h2{background:rgba(0,217,245,.05)}
+tr.row-best{background:rgba(0,229,160,.06)}
+tr.row-elim{opacity:.5}
+
+/* ── CHROMOSOME GRID (5 rows × 2 cols) ── */
+.chrom-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+.chrom-card{
+  background:var(--bg3);border:1px solid var(--border);border-radius:10px;
+  padding:12px 14px;display:flex;flex-direction:column;gap:7px;
+}
+.chrom-card.cc-padre{border-color:var(--yellow);background:rgba(255,209,102,.05)}
+.chrom-card.cc-madre{border-color:var(--orange);background:rgba(255,140,66,.05)}
+.cc-header{display:flex;justify-content:space-between;align-items:center}
+.cc-id{font-weight:700;font-size:12px;color:var(--text);font-family:'Inter',sans-serif}
+.cc-fit-badge{font-size:11px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.cc-bits{display:flex;gap:4px;justify-content:center}
+.cc-rnds{display:flex;gap:4px;justify-content:center}
+.r-low{font-size:9px;color:var(--green);font-family:'JetBrains Mono',monospace;width:28px;text-align:center}
+.r-hi {font-size:9px;color:var(--muted);font-family:'JetBrains Mono',monospace;width:28px;text-align:center}
+
+/* ── ROULETTE BAR ── */
+.roul-track{
+  display:flex;height:22px;border-radius:6px;overflow:hidden;border:1px solid var(--border);
+  margin:8px 0;position:relative;
+}
+.roul-seg{
+  height:100%;display:flex;align-items:center;justify-content:center;
+  font-size:9px;font-weight:700;color:rgba(255,255,255,.85);
+  font-family:'JetBrains Mono',monospace;overflow:hidden;
+  transition:filter .2s;
+}
+.roul-seg:hover{filter:brightness(1.3)}
+.roul-marker{
+  position:absolute;top:0;width:2px;height:100%;background:#fff;
+  box-shadow:0 0 6px rgba(255,255,255,.8);border-radius:1px;
+  pointer-events:none;
+}
+.roul-label{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-bottom:2px}
+
+/* prob mini bar */
+.prob-bar-wrap{display:flex;align-items:center;gap:5px}
+.prob-bar-bg{width:70px;height:5px;background:var(--bg);border-radius:3px;overflow:hidden}
+.prob-bar-fill{height:100%;border-radius:3px}
+
+/* chart */
+canvas#fitChart{border-radius:8px;width:100%!important}
+
+/* ── sidebar ── */
+.sb-block{
+  background:var(--bg3);border:1px solid var(--border);border-radius:10px;
+  padding:14px;margin-bottom:12px;font-size:12px;line-height:1.6;color:var(--muted);
+}
+.sb-block b{color:var(--text)}
+.sb-block .hi{color:var(--cyan);font-family:'JetBrains Mono',monospace}
+.sb-block .tag{
+  display:inline-block;background:rgba(108,99,255,.15);color:var(--accent);
+  border-radius:3px;padding:0 5px;font-family:'JetBrains Mono',monospace;font-size:10px;
+}
+.sb-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:12px;
+  display:flex;align-items:center;gap:7px}
+.sb-dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);flex-shrink:0}
+
+/* optimal banner */
+.opt-banner{
+  background:linear-gradient(135deg,rgba(0,229,160,.14),rgba(0,179,126,.04));
+  border:1px solid rgba(0,229,160,.35);border-radius:10px;
+  padding:14px 16px;display:flex;align-items:center;gap:12px;font-size:13px;
+}
+.opt-icon{font-size:26px}
+
+/* note box */
+.note{
+  background:rgba(108,99,255,.08);border:1px solid rgba(108,99,255,.25);
+  border-radius:8px;padding:10px 14px;font-size:11px;color:var(--muted);line-height:1.6;
+}
+.note b{color:var(--accent)}
+
+/* step label */
+.step-label{
+  display:inline-flex;align-items:center;gap:5px;
+  background:var(--bg3);border:1px solid var(--border);border-radius:6px;
+  padding:3px 10px;font-size:10px;color:var(--muted);margin-bottom:6px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🧬</div>
+    <h1>Algoritmo <span>Genético</span> — Traza Detallada</h1>
+  </div>
+  <div class="header-badges">
+    <div class="hbadge">Longitud <b>4</b></div>
+    <div class="hbadge">Población <b>10</b></div>
+    <div class="hbadge">P.Cruce <b>0.7</b></div>
+    <div class="hbadge">P.Mutación <b>0.3</b></div>
+    <div class="hbadge">Selección <b>Ruleta</b></div>
+    <div class="hbadge">Supervivencia <b>Top-10/12</b></div>
+  </div>
+</header>
+
+<div class="controls">
+  <button class="btn btn-run"  id="btnRun"  onclick="iniciar()">▶ Generar &amp; Ejecutar</button>
+  <button class="btn btn-step" id="btnStep" onclick="nextStep()" disabled>⏭ Siguiente Generación</button>
+  <button class="btn btn-auto" id="btnAuto" onclick="toggleAuto()" disabled>⚡ Auto</button>
+  <button class="btn btn-rst"  onclick="reset()">↺ Reiniciar</button>
+  <div class="gen-pill" id="genPill">Generación: —</div>
+  <div class="speed-group">
+    <label>Velocidad</label>
+    <input type="range" id="spd" min="300" max="3000" value="1200" step="100"
+      oninput="document.getElementById('speedLbl').textContent=this.value+'ms'">
+    <span id="speedLbl">1200ms</span>
+  </div>
+</div>
+<div id="statusBar">Estado: <span>Esperando inicio…</span></div>
+
+<div class="main">
+  <div class="timeline" id="timeline"></div>
+
+  <div class="sidebar">
+    <div class="sb-title"><div class="sb-dot"></div>Cómo leer las tablas</div>
+
+    <div class="sb-block">
+      <b>🌱 Gen 0 — Conversión bit a bit</b><br>
+      Para cada gen se genera <span class="hi">r ∈ [0,1)</span>.<br>
+      <span class="tag">r &lt; 0.5</span> → gen = <b>0</b><br>
+      <span class="tag">r ≥ 0.5</span> → gen = <b>1</b><br>
+      Los 10 cromosomas aparecen en <b>5 filas × 2 columnas</b>. Cada tarjeta muestra los 4 bits y el número aleatorio que los generó.
+    </div>
+
+    <div class="sb-block">
+      <b>📊 ① Comparación de aptitud</b><br>
+      Todos los 10 cromosomas se evalúan. La aptitud es la <b>suma de sus bits</b> (máx = 4).<br>
+      La tabla los muestra con su rango para visualizar quién "compite" mejor.
+    </div>
+
+    <div class="sb-block">
+      <b>🎯 ② Ruleta de Selección</b><br>
+      Cada cromosoma recibe una <b>probabilidad proporcional a su aptitud</b>:<br>
+      <span class="hi">P(i) = aptitud(i) / Σ aptitudes</span><br>
+      Se divide el intervalo [0,1) en segmentos, uno por individuo. Se genera <span class="hi">r</span> y se elige el segmento donde cae.
+      La barra de colores visualiza estos segmentos.
+    </div>
+
+    <div class="sb-block">
+      <b>✂ ③ Cruce (P = 0.7)</b><br>
+      Se genera <span class="hi">r_cruce</span>.<br>
+      Si <span class="tag">r &lt; 0.7</span> → ¡Cruce! Se genera un punto de corte <span class="hi">p ∈ [1, 3]</span>.<br>
+      Hijo 1 = Padre[0..p-1] + Madre[p..3]<br>
+      Hijo 2 = Madre[0..p-1] + Padre[p..3]<br>
+      La <b style="color:var(--orange)">línea naranja │</b> marca el punto de corte.
+    </div>
+
+    <div class="sb-block">
+      <b>💥 ④ Mutación gen a gen (P = 0.3)</b><br>
+      Por cada gen de cada hijo se genera <span class="hi">r_mut</span>:<br>
+      <span class="tag">r &lt; 0.3</span> → gen se invierte (0↔1)<br>
+      <span class="tag">r ≥ 0.3</span> → sin cambio<br>
+      Genes mutados en <b style="color:var(--red)">rojo</b>.
+    </div>
+
+    <div class="sb-block">
+      <b>🏆 ⑤ Supervivencia — Top 10 / 12</b><br>
+      Se evalúan los <b>12 candidatos</b>: los 10 de la población actual + los 2 hijos nuevos.<br>
+      Se ordenan por aptitud y los <b>10 mejores</b> forman la siguiente generación (elitismo).
+    </div>
+
+    <div style="margin-top:18px">
+      <div class="sb-title"><div class="sb-dot" style="background:var(--green)"></div>Mejor aptitud por generación</div>
+      <canvas id="fitChart" height="160"></canvas>
+    </div>
+  </div>
+</div>
+
+<script>
+// ╔══════════════════════════════════════════════╗
+// ║           PARÁMETROS DEL ALGORITMO           ║
+// ╚══════════════════════════════════════════════╝
+const L         = 4;    // longitud cromosoma
+const POP       = 10;   // tamaño población
+const P_CROSS   = 0.7;
+const P_MUT     = 0.3;
+const MAX_GEN   = 20;
+
+// Paleta de colores para los 10 segmentos de la ruleta
+const ROUL_COLORS = [
+  '#6c63ff','#00d9f5','#00e5a0','#ffd166','#ff8c42',
+  '#ff4f7b','#b97aff','#38b2ac','#f6ad55','#68d391'
+];
+
+// ─── Estado global ───────────────────────────────
+let history   = [];
+let step      = -1;
+let autoTimer = null;
+let isAuto    = false;
+let chartPts  = [];
+
+// ─── Utilidades ──────────────────────────────────
+const rnd  = () => Math.random();
+const fit  = c  => c.reduce((a,b) => a+b, 0);
+const clone = c => [...c];
+
+// ─── Generar cromosoma con traza ─────────────────
+function genCromosoma() {
+  const rnds = [], genes = [];
+  for (let i = 0; i < L; i++) {
+    const r = rnd(); rnds.push(r);
+    genes.push(r < 0.5 ? 0 : 1);
+  }
+  return { genes, rnds };
+}
+
+// ─── Selección por ruleta proporcional ──────────
+function seleccionar(pop) {
+  const fits  = pop.map(fit);
+  const total = fits.reduce((a,b) => a+b, 0);
+
+  // Si todos tienen fitness 0 → uniforme
+  const probs = total > 0
+    ? fits.map(f => f / total)
+    : pop.map(() => 1 / pop.length);
+
+  // Acumulados
+  const accum = [];
+  let acc = 0;
+  probs.forEach(p => { acc += p; accum.push(Math.min(1, +acc.toFixed(8))); });
+  accum[accum.length - 1] = 1; // garantizar que llega a 1
+
+  const r = rnd();
+  let idx = accum.findIndex(a => r <= a);
+  if (idx < 0) idx = pop.length - 1;
+
+  return { r: r.toFixed(4), idx, genes: clone(pop[idx]), probs, accum, fits, total };
+}
+
+// ─── Cruce con traza ─────────────────────────────
+function cruzar(padre, madre) {
+  const rCross = rnd();
+  if (rCross < P_CROSS) {
+    const rPunto = rnd();
+    const punto  = Math.floor(rPunto * (L - 1)) + 1;
+    const h1 = [...padre.slice(0, punto), ...madre.slice(punto)];
+    const h2 = [...madre.slice(0, punto), ...padre.slice(punto)];
+    return { rCross: rCross.toFixed(4), cruzado: true, rPunto: rPunto.toFixed(4), punto, h1, h2 };
+  }
+  return { rCross: rCross.toFixed(4), cruzado: false, rPunto: '—', punto: null,
+           h1: clone(padre), h2: clone(madre) };
+}
+
+// ─── Mutación con traza ──────────────────────────
+function mutar(genes) {
+  const result = [], trace = [];
+  for (let i = 0; i < genes.length; i++) {
+    const r = rnd();
+    const muta = r < P_MUT;
+    result.push(muta ? genes[i] ^ 1 : genes[i]);
+    trace.push({ r: r.toFixed(4), muta, before: genes[i], after: muta ? genes[i] ^ 1 : genes[i] });
+  }
+  return { genes: result, trace };
+}
+
+// ─── Construir historial completo ────────────────
+function buildHistory() {
+  history = []; chartPts = [];
+
+  const initData = Array.from({ length: POP }, () => genCromosoma());
+  let poblacion  = initData.map(d => d.genes);
+  history.push({ tipo: 'inicial', initData });
+
+  for (let g = 1; g <= MAX_GEN; g++) {
+    const selPadre = seleccionar(poblacion);
+    const selMadre = seleccionar(poblacion);
+    const cDatos   = cruzar(selPadre.genes, selMadre.genes);
+    const mut1     = mutar(cDatos.h1);
+    const mut2     = mutar(cDatos.h2);
+
+    // 12 candidatos: 10 originales + 2 hijos
+    const candidatos = [
+      ...poblacion.map((g, i) => ({ label: `Ind. ${i+1}`, genes: clone(g), origen: 'pop' })),
+      { label: 'Hijo 1', genes: mut1.genes, origen: 'hijo' },
+      { label: 'Hijo 2', genes: mut2.genes, origen: 'hijo' },
+    ].map(c => ({ ...c, fit: fit(c.genes) }))
+     .sort((a, b) => b.fit - a.fit);
+
+    const nueva = candidatos.slice(0, POP).map(c => c.genes);
+    const mejor = candidatos[0].fit;
+
+    chartPts.push({ gen: g, fit: mejor });
+
+    history.push({
+      tipo: 'gen', gen: g,
+      pobActual: poblacion.map(clone),
+      selPadre, selMadre,
+      cDatos,
+      h1Pre: clone(cDatos.h1),
+      h2Pre: clone(cDatos.h2),
+      mut1, mut2,
+      candidatos,
+      nueva: nueva.map(clone),
+      mejor,
+      optimo: mejor === L,
+    });
+
+    poblacion = nueva;
+    if (mejor === L) break;
+  }
+}
+
+// ╔══════════════════════════════════════════════╗
+// ║              RENDERIZADO HTML                ║
+// ╚══════════════════════════════════════════════╝
+
+function bitCls(v) { return v === 0 ? 'g0' : 'g1'; }
+
+function chromCell(genes, cuts = [], mutIdxs = []) {
+  let html = '<div class="chrom-cell">';
+  genes.forEach((g, i) => {
+    if (cuts.includes(i)) html += `<div class="cut-sep"></div>`;
+    let cls = bitCls(g);
+    if (mutIdxs.includes(i)) cls = 'gm';
+    html += `<div class="gbit ${cls}">${g}</div>`;
+  });
+  html += '</div>';
+  return html;
+}
+
+function chromCellCross(genes, punto) {
+  let html = '<div class="chrom-cell">';
+  genes.forEach((g, i) => {
+    if (punto !== null && i === punto) html += `<div class="cut-sep"></div>`;
+    html += `<div class="gbit ${bitCls(g)}">${g}</div>`;
+  });
+  html += '</div>';
+  return html;
+}
+
+function fitBar(f) {
+  const pct = (f / L) * 100;
+  const col = f === L ? 'var(--green)' : 'var(--accent)';
+  return `<div style="display:flex;align-items:center;gap:6px">
+    <div style="width:48px;height:6px;background:var(--bg);border-radius:3px;overflow:hidden">
+      <div style="width:${pct}%;height:100%;background:${col};border-radius:3px"></div>
+    </div>
+    <span style="color:${col};font-weight:700">${f}/${L}</span>
+  </div>`;
+}
+
+// ─── Barra visual de ruleta ───────────────────────
+function rouletteBar(probs, markerR, selectedIdx) {
+  let segsHTML = '';
+  probs.forEach((p, i) => {
+    const pct = (p * 100).toFixed(2);
+    const col = ROUL_COLORS[i % ROUL_COLORS.length];
+    segsHTML += `<div class="roul-seg" style="width:${pct}%;background:${col}" title="Ind.${i+1}: ${pct}%">${p >= 0.08 ? `I${i+1}` : ''}</div>`;
+  });
+
+  const markerPct = (parseFloat(markerR) * 100).toFixed(2);
+
+  return `
+  <div style="margin:8px 0">
+    <div class="roul-label"><span>0</span><span>0.5</span><span>1</span></div>
+    <div class="roul-track">
+      ${segsHTML}
+      <div class="roul-marker" style="left:${markerPct}%" title="r = ${markerR}"></div>
+    </div>
+    <div style="font-size:10px;color:var(--muted);text-align:center;margin-top:4px">
+      ▲ <span style="color:var(--yellow)">r = ${markerR}</span>
+      cae en el segmento del
+      <span style="color:${ROUL_COLORS[selectedIdx % ROUL_COLORS.length]};font-weight:700"> Ind. ${selectedIdx+1}</span>
+    </div>
+  </div>`;
+}
+
+// ─── Tarjeta Gen 0 ────────────────────────────────
+function cardInicial(data) {
+  // ── Grid 5×2 de tarjetas de cromosoma ──
+  let gridHTML = '<div class="chrom-grid">';
+  data.initData.forEach((d, idx) => {
+    const f = fit(d.genes);
+    const col = f === L ? 'var(--green)' : f >= L * 0.75 ? 'var(--yellow)' : f >= L * 0.5 ? 'var(--orange)' : 'var(--muted)';
+    const bitsHTML = d.genes.map(g => `<div class="gbit ${g === 0 ? 'g0' : 'g1'}">${g}</div>`).join('');
+    const rndsHTML = d.rnds.map(r => `<span class="${r < 0.5 ? 'r-low' : 'r-hi'}">${r.toFixed(3)}</span>`).join('');
+    gridHTML += `
+    <div class="chrom-card">
+      <div class="cc-header">
+        <span class="cc-id">Ind. ${idx+1}</span>
+        <span class="cc-fit-badge" style="color:${col}">${f}/${L}</span>
+      </div>
+      <div class="cc-bits">${bitsHTML}</div>
+      <div class="cc-rnds" title="Números aleatorios usados">${rndsHTML}</div>
+    </div>`;
+  });
+  gridHTML += '</div>';
+
+  // ── Tabla detallada r-valores ──
+  let rows = '';
+  data.initData.forEach((d, idx) => {
+    let genCols = '';
+    d.rnds.forEach((r, gi) => {
+      const lo = r < 0.5;
+      genCols += `<td class="td-r ${lo ? 'low' : 'hi'}">${r.toFixed(4)}</td>
+                  <td class="td-bit ${d.genes[gi] === 0 ? 'b0' : 'b1'}">${d.genes[gi]}</td>`;
+    });
+    const f = fit(d.genes);
+    rows += `<tr>
+      <td class="td-ind">Ind. ${idx+1}</td>
+      ${genCols}
+      <td>${chromCell(d.genes)}</td>
+      <td>${fitBar(f)}</td>
+    </tr>`;
+  });
+
+  return `
+  <div class="gen-header">
+    <div class="gen-title">🌱 <span class="gen-num g0">GEN 0</span> Generación Inicial — 10 Cromosomas</div>
+    <span style="font-size:11px;color:var(--muted)">Creación aleatoria bit a bit &nbsp;|&nbsp; regla: r &lt; 0.5 → 0, r ≥ 0.5 → 1</span>
+  </div>
+  <div class="gen-body">
+
+    <div class="note">
+      Se generan <b>10 cromosomas</b> de forma independiente. Cada bit se asigna lanzando un número aleatorio
+      <b>r ∈ [0,1)</b>: si <b>r &lt; 0.5</b> el bit es <b>0</b>, si <b>r ≥ 0.5</b> el bit es <b>1</b>.
+      Los números en gris pequeño debajo de cada tarjeta son los valores <b>r</b> que generaron cada bit
+      — en <span style="color:var(--green)">verde</span> los que activan el umbral (gen=0), en gris los que no (gen=1).
+    </div>
+
+    <div>
+      <div class="sec-title s-init">Vista rápida — 10 cromosomas (5 filas × 2 columnas = 8 bits por fila)</div>
+      ${gridHTML}
+    </div>
+
+    <div>
+      <div class="sec-title s-init">Tabla detallada — número aleatorio y bit resultado por gen</div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th>Ind.</th>
+            <th>r G1</th><th>G1</th>
+            <th>r G2</th><th>G2</th>
+            <th>r G3</th><th>G3</th>
+            <th>r G4</th><th>G4</th>
+            <th>Cromosoma</th>
+            <th>Aptitud</th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>`;
+}
+
+// ─── Tarjeta Generación N ─────────────────────────
+function cardGen(d) {
+
+  // ━━━ ① Población actual con ranking ━━━━━━━━━━━━
+  let tPob = '';
+  // Ordenar por fitness para mostrar ranking
+  const ranked = d.pobActual
+    .map((c, i) => ({ c, i, f: fit(c) }))
+    .sort((a, b) => b.f - a.f);
+
+  ranked.forEach((item, rank) => {
+    const isP = item.i === d.selPadre.idx;
+    const isM = item.i === d.selMadre.idx;
+    const rowCls = isP ? 'row-padre' : isM ? 'row-madre' : '';
+    tPob += `<tr class="${rowCls}">
+      <td style="color:var(--muted);font-size:11px;font-family:'Inter',sans-serif">${rank+1}°</td>
+      <td class="td-ind">${isP ? '👨 ' : isM ? '👩 ' : ''}Ind. ${item.i+1}</td>
+      <td>${chromCell(item.c)}</td>
+      <td class="td-apt ${item.f === L ? 'max' : ''}">${item.f}/${L}</td>
+    </tr>`;
+  });
+
+  // ━━━ ② Ruleta de selección ━━━━━━━━━━━━━━━━━━━━
+  const sp = d.selPadre, sm = d.selMadre;
+  let tRoulette = '';
+  let accumPrev = 0;
+  sp.probs.forEach((p, i) => {
+    const aStart = accumPrev;
+    const aEnd   = sp.accum[i];
+    accumPrev    = aEnd;
+    const probPct = (p * 100).toFixed(1);
+    const dotCol  = ROUL_COLORS[i % ROUL_COLORS.length];
+    tRoulette += `<tr>
+      <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${dotCol};margin-right:4px;vertical-align:middle"></span>Ind. ${i+1}</td>
+      <td>${chromCell(d.pobActual[i])}</td>
+      <td class="td-apt ${sp.fits[i] === L ? 'max' : ''}">${sp.fits[i]}/${L}</td>
+      <td class="td-prob">
+        <div class="prob-bar-wrap">
+          <div class="prob-bar-bg"><div class="prob-bar-fill" style="width:${probPct}%;background:${dotCol}"></div></div>
+          <span style="color:${dotCol}">${probPct}%</span>
+        </div>
+      </td>
+      <td class="td-interval">[${aStart.toFixed(3)}, ${aEnd.toFixed(3)})</td>
+    </tr>`;
+  });
+
+  const roulBarPadre = rouletteBar(sp.probs, sp.r, sp.idx);
+  const roulBarMadre = rouletteBar(sm.probs, sm.r, sm.idx);
+
+  // ━━━ ③ Cruce ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  const cd = d.cDatos;
+  const cruceSi = cd.cruzado;
+
+  const puntoCols = cruceSi
+    ? `<td class="td-r low">${cd.rPunto}</td><td class="td-cut">pos. ${cd.punto}</td>`
+    : `<td class="td-no">—</td><td class="td-no">—</td>`;
+
+  const tCross = `<tr>
+    <td class="td-r ${cruceSi ? 'low' : 'hi'}">${cd.rCross}</td>
+    <td class="${cruceSi ? 'td-yes' : 'td-no'}">${cruceSi ? '✓ Cruza (&lt; 0.7)' : '✗ No cruza (≥ 0.7)'}</td>
+    ${puntoCols}
+  </tr>`;
+
+  const tCrossChrom = cruceSi ? `
+    <tr class="row-padre">
+      <td class="td-label">Padre — Ind. ${d.selPadre.idx+1}</td>
+      <td colspan="2">${chromCellCross(d.selPadre.genes, cd.punto)}</td>
+      <td style="font-size:11px;color:var(--yellow)">bits [0..${cd.punto-1}] → Hijo 1</td>
+    </tr>
+    <tr class="row-madre">
+      <td class="td-label">Madre — Ind. ${d.selMadre.idx+1}</td>
+      <td colspan="2">${chromCellCross(d.selMadre.genes, cd.punto)}</td>
+      <td style="font-size:11px;color:var(--orange)">bits [0..${cd.punto-1}] → Hijo 2</td>
+    </tr>
+    <tr class="row-h1">
+      <td class="td-label">Hijo 1 (tras cruce)</td>
+      <td colspan="2">${chromCellCross(d.h1Pre, cd.punto)}</td>
+      <td style="font-size:10px;color:var(--muted)">P[0..${cd.punto-1}] + M[${cd.punto}..${L-1}]</td>
+    </tr>
+    <tr class="row-h2">
+      <td class="td-label">Hijo 2 (tras cruce)</td>
+      <td colspan="2">${chromCellCross(d.h2Pre, cd.punto)}</td>
+      <td style="font-size:10px;color:var(--muted)">M[0..${cd.punto-1}] + P[${cd.punto}..${L-1}]</td>
+    </tr>` : `
+    <tr class="row-h1">
+      <td class="td-label">Hijo 1 (= Padre)</td>
+      <td colspan="3">${chromCell(d.h1Pre)}</td>
+    </tr>
+    <tr class="row-h2">
+      <td class="td-label">Hijo 2 (= Madre)</td>
+      <td colspan="3">${chromCell(d.h2Pre)}</td>
+    </tr>`;
+
+  const cruceTip = cruceSi
+    ? `Punto de corte en posición <b style="color:var(--orange)">${cd.punto}</b>:
+       Hijo 1 recibe genes [0–${cd.punto-1}] del <span style="color:var(--yellow)">Padre</span>
+       y genes [${cd.punto}–${L-1}] de la <span style="color:var(--orange)">Madre</span>.
+       Hijo 2 recibe el fragmento inverso. La línea naranja │ es el punto de corte.`
+    : `Sin cruce (r = ${cd.rCross} ≥ 0.7). Los hijos son copias exactas de los padres seleccionados.`;
+
+  // ━━━ ④ Mutación ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  function mutRows(label, preGenes, mt, cls) {
+    const realMutIdxs = mt.trace.map((t, i) => t.muta ? i : -1).filter(x => x >= 0);
+    let genCols = '';
+    mt.trace.forEach(t => {
+      genCols += `<td class="td-r ${t.muta ? 'low' : 'hi'}">${t.r}</td>
+                  <td class="${t.muta ? 'td-yes' : 'td-no'}">${t.muta ? `✓ ${t.before}→${t.after}` : '—'}</td>`;
+    });
+    return `<tr class="${cls}">
+      <td class="td-label">${label}</td>
+      ${genCols}
+      <td>${chromCell(mt.genes, [], realMutIdxs)}</td>
+      <td>${fitBar(fit(mt.genes))}</td>
+    </tr>`;
+  }
+
+  const tMut = mutRows('Hijo 1', d.h1Pre, d.mut1, 'row-h1')
+             + mutRows('Hijo 2', d.h2Pre, d.mut2, 'row-h2');
+
+  // ━━━ ⑤ Supervivencia top-10 de 12 ━━━━━━━━━━━━
+  let tCand = '';
+  d.candidatos.forEach((c, i) => {
+    const survives = i < POP;
+    const rowCls   = survives ? (i < 2 ? 'row-best' : '') : 'row-elim';
+    const oriCol   = c.origen === 'hijo' ? 'var(--cyan)' : 'var(--muted)';
+    tCand += `<tr class="${rowCls}">
+      <td class="td-ind">${survives && i < 3 ? '🏆' : ''} ${i+1}°</td>
+      <td class="td-label" style="color:${oriCol}">${c.label}</td>
+      <td>${chromCell(c.genes)}</td>
+      <td class="td-apt ${c.fit === L ? 'max' : ''}">${c.fit}/${L}</td>
+      <td>${survives
+        ? `<span class="td-yes">✓ Sobrevive</span>`
+        : `<span class="td-no">✗ Eliminado</span>`}
+      </td>
+    </tr>`;
+  });
+
+  const optBanner = d.optimo ? `
+    <div class="opt-banner">
+      <div class="opt-icon">🏆</div>
+      <div>
+        <b style="color:var(--green)">¡Solución óptima encontrada!</b><br>
+        <span style="font-size:12px;color:var(--muted)">
+          Cromosoma [1,1,1,1] con aptitud máxima <b>4/4</b> en la generación <b>${d.gen}</b>.
+        </span>
+      </div>
+    </div>` : '';
+
+  return `
+  <div class="gen-header">
+    <div class="gen-title">🔬 <span class="gen-num">GEN ${d.gen}</span></div>
+    <div style="display:flex;gap:8px;align-items:center">
+      ${d.optimo ? '<div class="badge-opt">🏆 ÓPTIMO</div>' : ''}
+      <span style="font-size:11px;color:var(--muted)">Mejor aptitud: <b style="color:var(--green)">${d.mejor}/${L}</b></span>
+    </div>
+  </div>
+  <div class="gen-body">
+
+    <!-- ① Población + ranking -->
+    <div>
+      <div class="sec-title s-pop">① Comparación de la población actual (ordenada por aptitud)</div>
+      <div class="note" style="margin-bottom:8px">
+        Los 10 cromosomas se <b>comparan por aptitud</b> (cantidad de 1s). Este ranking determina su probabilidad
+        de ser seleccionados como padres. El <span style="color:var(--yellow)">👨 Padre</span>
+        y la <span style="color:var(--orange)">👩 Madre</span> seleccionados en este paso están resaltados.
+      </div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Rank</th><th>Ind.</th><th>Cromosoma</th><th>Aptitud</th></tr></thead>
+        <tbody>${tPob}</tbody>
+      </table></div>
+    </div>
+
+    <!-- ② Ruleta de selección -->
+    <div>
+      <div class="sec-title s-sel">② Selección por ruleta — probabilidad proporcional a la aptitud</div>
+      <div class="note" style="margin-bottom:8px">
+        Cada individuo ocupa un <b>segmento</b> del intervalo [0,1) proporcional a su aptitud.
+        Se lanza un número aleatorio y el individuo cuyo segmento contiene ese número es seleccionado.
+        Los individuos con <b>mayor aptitud</b> ocupan segmentos más grandes → más chance de ser elegidos.
+      </div>
+      <div class="tbl-wrap" style="margin-bottom:10px"><table>
+        <thead><tr>
+          <th>Ind.</th><th>Cromosoma</th><th>Aptitud</th>
+          <th>P(selección)</th><th>Intervalo [a, b)</th>
+        </tr></thead>
+        <tbody>${tRoulette}</tbody>
+      </table></div>
+
+      <div style="padding:12px;background:var(--bg3);border:1px solid var(--border);border-radius:10px;margin-bottom:8px">
+        <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:6px">
+          SELECCIÓN PADRE — r = <span style="color:var(--yellow)">${sp.r}</span>
+        </div>
+        ${roulBarPadre}
+      </div>
+
+      <div style="padding:12px;background:var(--bg3);border:1px solid var(--border);border-radius:10px">
+        <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:6px">
+          SELECCIÓN MADRE — r = <span style="color:var(--orange)">${sm.r}</span>
+        </div>
+        ${roulBarMadre}
+      </div>
+    </div>
+
+    <!-- ③ Cruce -->
+    <div>
+      <div class="sec-title s-cross">③ Cruce de un punto (P = 0.7)</div>
+      <div class="tbl-wrap" style="margin-bottom:8px"><table>
+        <thead><tr>
+          <th>r cruce</th><th>¿Cruza?</th><th>r punto</th><th>Punto de corte</th>
+        </tr></thead>
+        <tbody>${tCross}</tbody>
+      </table></div>
+      <div class="note" style="margin-bottom:8px">${cruceTip}</div>
+      <div class="tbl-wrap"><table>
+        <thead><tr>
+          <th>Individuo</th><th colspan="2">Cromosoma (│ = punto de corte)</th><th>Segmento heredado</th>
+        </tr></thead>
+        <tbody>${tCrossChrom}</tbody>
+      </table></div>
+    </div>
+
+    <!-- ④ Mutación -->
+    <div>
+      <div class="sec-title s-mut">④ Mutación gen a gen de los hijos (P = 0.3 por gen)</div>
+      <div class="note" style="margin-bottom:8px">
+        Cada gen de cada hijo tiene un <b>3 0% de probabilidad</b> de invertirse independientemente.
+        <span style="color:var(--green)">verde</span> = muta · <span style="color:var(--muted)">gris</span> = sin cambio.
+        Los bits rojos en el cromosoma final son los que mutaron.
+      </div>
+      <div class="tbl-wrap"><table>
+        <thead><tr>
+          <th>Hijo</th>
+          <th>r G1</th><th>G1</th>
+          <th>r G2</th><th>G2</th>
+          <th>r G3</th><th>G3</th>
+          <th>r G4</th><th>G4</th>
+          <th>Cromosoma final</th><th>Aptitud</th>
+        </tr></thead>
+        <tbody>${tMut}</tbody>
+      </table></div>
+    </div>
+
+    <!-- ⑤ Supervivencia -->
+    <div>
+      <div class="sec-title s-surv">⑤ Supervivencia — Top ${POP} de ${POP+2} candidatos</div>
+      <div class="note" style="margin-bottom:8px">
+        Los <b>${POP} cromosomas originales</b> compiten con los <b>2 hijos</b> nuevos.
+        Los <b>${POP} con mayor aptitud</b> forman la siguiente generación.
+        Los <span style="color:var(--cyan)">azules</span> son los hijos; los que quedan eliminados se muestran atenuados.
+      </div>
+      <div class="tbl-wrap"><table>
+        <thead><tr>
+          <th>Rank</th><th>Origen</th><th>Cromosoma</th><th>Aptitud</th><th>Estado</th>
+        </tr></thead>
+        <tbody>${tCand}</tbody>
+      </table></div>
+    </div>
+
+    ${optBanner}
+  </div>`;
+}
+
+// ─── Render step ─────────────────────────────────
+function renderStep(idx) {
+  const d  = history[idx];
+  const el = document.createElement('div');
+  el.className = 'gen-card' + (d.optimo ? ' optimal' : '');
+  el.id = 'card-' + idx;
+  el.innerHTML = d.tipo === 'inicial' ? cardInicial(d) : cardGen(d);
+  document.getElementById('timeline').appendChild(el);
+  setTimeout(() => el.classList.add('visible'), 30);
+  el.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  drawChart();
+}
+
+// ─── Controls ────────────────────────────────────
+function setStatus(msg) {
+  document.getElementById('statusBar').innerHTML = 'Estado: <span>' + msg + '</span>';
+}
+function setPill(g) {
+  document.getElementById('genPill').textContent = 'Generación: ' + (g === null ? '—' : g);
+}
+
+function iniciar() {
+  reset(false);
+  buildHistory();
+  document.getElementById('btnStep').disabled = false;
+  document.getElementById('btnAuto').disabled = false;
+  document.getElementById('btnRun').disabled  = true;
+  setStatus('Historial listo — presiona "Siguiente Generación" o "Auto"');
+}
+
+function nextStep() {
+  step++;
+  if (step >= history.length) {
+    stopAuto();
+    document.getElementById('btnStep').disabled = true;
+    document.getElementById('btnAuto').disabled = true;
+    setStatus('✅ Algoritmo finalizado.');
+    return;
+  }
+  const d = history[step];
+  renderStep(step);
+  setPill(d.gen || 0);
+  setStatus(d.tipo === 'inicial'
+    ? 'Población inicial generada — 10 cromosomas de 4 bits.'
+    : `Generación ${d.gen} — Mejor aptitud: ${d.mejor}/${L}`);
+  if (d.optimo) {
+    stopAuto();
+    document.getElementById('btnStep').disabled = true;
+    document.getElementById('btnAuto').disabled = true;
+    setStatus(`🏆 ¡Óptimo [1,1,1,1] encontrado en generación ${d.gen}!`);
+  }
+}
+
+function toggleAuto() {
+  if (isAuto) { stopAuto(); return; }
+  isAuto = true;
+  document.getElementById('btnAuto').textContent = '⏸ Pausar';
+  document.getElementById('btnStep').disabled = true;
+  const spd = parseInt(document.getElementById('spd').value);
+  autoTimer = setInterval(nextStep, spd);
+}
+function stopAuto() {
+  isAuto = false; clearInterval(autoTimer);
+  document.getElementById('btnAuto').textContent = '⚡ Auto';
+  document.getElementById('btnStep').disabled = false;
+}
+
+function reset(full = true) {
+  stopAuto(); history = []; chartPts = []; step = -1;
+  document.getElementById('timeline').innerHTML = '';
+  setPill(null); setStatus('Esperando inicio…'); drawChart();
+  if (full) {
+    document.getElementById('btnStep').disabled = true;
+    document.getElementById('btnAuto').disabled = true;
+    document.getElementById('btnRun').disabled  = false;
+  }
+}
+
+// ─── Chart ───────────────────────────────────────
+function drawChart() {
+  const canvas = document.getElementById('fitChart');
+  const dpi = window.devicePixelRatio || 1;
+  const W = canvas.offsetWidth, H = 160;
+  canvas.width = W * dpi; canvas.height = H * dpi;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpi, dpi);
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#111420';
+  ctx.beginPath(); ctx.roundRect(0, 0, W, H, 8); ctx.fill();
+
+  const pts = chartPts.slice(0, step);
+  if (!pts.length) return;
+
+  const pad = 28, w = W - pad * 2, h = H - pad * 2;
+
+  for (let i = 0; i <= L; i++) {
+    const y = pad + h - (i / L) * h;
+    ctx.strokeStyle = '#1f2845'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(W - pad, y); ctx.stroke();
+    ctx.fillStyle = '#5a6490'; ctx.font = '9px JetBrains Mono,monospace';
+    ctx.fillText(i, 4, y + 3);
+  }
+
+  const grad = ctx.createLinearGradient(pad, 0, W - pad, 0);
+  grad.addColorStop(0, '#6c63ff'); grad.addColorStop(1, '#00d9f5');
+  ctx.strokeStyle = grad; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+
+  ctx.beginPath();
+  pts.forEach((p, i) => {
+    const x = pad + (i / Math.max(pts.length - 1, 1)) * w;
+    const y = pad + h - (p.fit / L) * h;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  pts.forEach((p, i) => {
+    const x = pad + (i / Math.max(pts.length - 1, 1)) * w;
+    const y = pad + h - (p.fit / L) * h;
+    ctx.fillStyle = p.fit === L ? '#00e5a0' : '#6c63ff';
+    ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#dde2f4'; ctx.font = 'bold 9px JetBrains Mono,monospace';
+    ctx.fillText(p.fit, x - 3, y - 8);
+  });
+}
+
+window.onload = () => { drawChart(); setStatus('Presiona "Generar & Ejecutar" para comenzar.'); };
+</script>
+</body>
+</html>
